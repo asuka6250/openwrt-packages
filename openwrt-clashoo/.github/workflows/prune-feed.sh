@@ -20,6 +20,7 @@ set -euo pipefail
 REMOTE="${REMOTE:?set REMOTE, e.g. r2:dllkids-openwrt-feed}"
 KEEP="${KEEP:-1}"
 DRY="${DRY:-1}"
+PURGE_JELL_27="${PURGE_JELL_27:-0}"
 
 # KEEP comes from a manual workflow_dispatch input. awk coerces junk to 0, so
 # "abc" or "-1" would put every file of a group on the delete list.
@@ -32,13 +33,17 @@ esac
 # Sub-paths under the bucket to clean: the firmware tree plus every per-project
 # source feed under openwrt-feed/ (anything not named like an SDK release, since
 # openwrt-feed/<sdk>/<arch>/ is aggregate-feed's mirror and is off limits).
-SUBDIRS=(firmware)
-while IFS= read -r d; do
-  d="${d%/}"
-  [ -n "$d" ] || continue
-  case "$d" in [0-9]*) continue ;; esac
-  SUBDIRS+=("openwrt-feed/$d")
-done < <(rclone lsf --dirs-only "$REMOTE/openwrt-feed/" 2>/dev/null || true)
+if [[ "$PURGE_JELL_27" == "1" ]]; then
+  SUBDIRS=("openwrt-feed/jell")
+else
+  SUBDIRS=(firmware)
+  while IFS= read -r d; do
+    d="${d%/}"
+    [ -n "$d" ] || continue
+    case "$d" in [0-9]*) continue ;; esac
+    SUBDIRS+=("openwrt-feed/$d")
+  done < <(rclone lsf --dirs-only "$REMOTE/openwrt-feed/" 2>/dev/null || true)
+fi
 
 total_files=0
 total_bytes=0
@@ -49,7 +54,7 @@ prune_one() {
   local lsf="$work/lsf" del="$work/del"
 
   echo "::group::scan $base"
-  if ! rclone lsf -R --files-only --format "tsp" --separator $'\t' "$base" > "$lsf" 2> "$work/err"; then
+  if ! rclone lsf -R --fast-list --files-only --format "tsp" --separator $'\t' "$base" > "$lsf" 2> "$work/err"; then
     echo "skip $base (not reachable):"; cat "$work/err"; echo "::endgroup::"; rm -rf "$work"; return 0
   fi
 
@@ -110,17 +115,46 @@ prune_one() {
       }
     ' > "$del"
 
+  if [[ "$PURGE_JELL_27" == "1" && "$sub" == "openwrt-feed/jell" ]]; then
+    awk -F'\t' '
+      {
+        sz = $2; p = $3
+        n = split(p, seg, "/"); fn = seg[n]
+        if (fn ~ /-(27|28)\.[0-9]{3}\.[0-9]+(~[0-9a-f]+)?(-r[0-9]+)?\.apk$/ ||
+            fn ~ /_(git-)?(27|28)\.[0-9]{3}\.[0-9]+(-[0-9a-f]+)?(-r[0-9]+)?_[^_]+\.ipk$/) {
+          print sz "\t" p
+        }
+      }
+    ' "$lsf" >> "$del"
+    sort -u -t$'\t' -k2,2 "$del" -o "$del"
+  fi
+
   local files bytes
   files=$(wc -l < "$del" | tr -d ' ')
   bytes=$(awk -F'\t' '{ s += $1 } END { printf "%.0f", s + 0 }' "$del")
   echo "to-delete under $base: $files file(s), $(numfmt --to=iec --suffix=B "${bytes:-0}" 2>/dev/null || echo "${bytes}B")"
-  cut -f2 "$del" | sed 's/^/  DEL /'
+  if [[ "$files" -le 200 ]]; then
+    cut -f2 "$del" | sed 's/^/  DEL /'
+  else
+    cut -f2 "$del" | head -n 40 | sed 's/^/  DEL /'
+    echo "  ... ($((files - 40)) more files omitted)"
+  fi
 
-  if [[ "$files" -gt 0 ]]; then
-    cut -f2 "$del" > "$work/paths"
-    local args=(delete "$base" --files-from-raw "$work/paths" -v)
-    [[ "$DRY" == "1" ]] && args+=(--dry-run)
-    rclone "${args[@]}"
+  if [[ "$files" -gt 0 && "$DRY" != "1" ]]; then
+    if [[ "$PURGE_JELL_27" == "1" && "$sub" == "openwrt-feed/jell" ]]; then
+      # Native S3 fast-list + include globs avoids per-file HEAD stalls on thousands of objects.
+      rclone delete "$base" --fast-list --checkers 64 --transfers 64 \
+        --include '*-27.[0-9][0-9][0-9].*.apk' \
+        --include '*-28.[0-9][0-9][0-9].*.apk' \
+        --include '*_27.[0-9][0-9][0-9].*.ipk' \
+        --include '*_git-27.[0-9][0-9][0-9].*.ipk' \
+        --include '*_28.[0-9][0-9][0-9].*.ipk' \
+        --include '*_git-28.[0-9][0-9][0-9].*.ipk' \
+        --stats 15s --stats-one-line --stats-log-level NOTICE
+    else
+      cut -f2 "$del" > "$work/paths"
+      rclone delete "$base" --files-from-raw "$work/paths" --no-traverse --checkers 64 --transfers 64 --stats 15s --stats-one-line --stats-log-level NOTICE
+    fi
   fi
 
   total_files=$((total_files + files))
