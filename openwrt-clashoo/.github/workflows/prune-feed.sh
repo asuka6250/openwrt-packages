@@ -54,7 +54,7 @@ prune_one() {
   local lsf="$work/lsf" del="$work/del"
 
   echo "::group::scan $base"
-  if ! rclone lsf -R --fast-list --files-only --format "tsp" --separator $'\t' "$base" > "$lsf" 2> "$work/err"; then
+  if ! rclone lsf -R --fast-list --use-server-modtime --files-only --format "tsp" --separator $'\t' "$base" > "$lsf" 2> "$work/err"; then
     echo "skip $base (not reachable):"; cat "$work/err"; echo "::endgroup::"; rm -rf "$work"; return 0
   fi
 
@@ -102,20 +102,9 @@ prune_one() {
     }
   ' "$lsf" > "$work/rows"
 
-  { awk -F'\t' '$1 == "pkg"' "$work/rows" | sort -t$'\t' -k2,2 -k5,5V
-    awk -F'\t' '$1 == "fw"'  "$work/rows" | sort -t$'\t' -k2,2 -k3,3 -k5,5V
-  } \
-  | awk -F'\t' -v KEEP="$KEEP" '
-      { key[NR] = $2; size[NR] = $4; path[NR] = $5; cnt[$2]++ }
-      END {
-        for (i = 1; i <= NR; i++) {
-          seen[key[i]]++
-          if (seen[key[i]] <= cnt[key[i]] - KEEP) print size[i] "\t" path[i]
-        }
-      }
-    ' > "$del"
-
   if [[ "$PURGE_JELL_27" == "1" && "$sub" == "openwrt-feed/jell" ]]; then
+    # Purge mode: ONLY match inflated 27.DDD.SSSSS / 28.DDD.SSSSS packages (never mix with KEEP=1 dedup,
+    # otherwise a 27.xxx package would mark its real-version sibling like 1.0.76 as "superseded").
     awk -F'\t' '
       {
         sz = $2; p = $3
@@ -125,8 +114,20 @@ prune_one() {
           print sz "\t" p
         }
       }
-    ' "$lsf" >> "$del"
-    sort -u -t$'\t' -k2,2 "$del" -o "$del"
+    ' "$lsf" | sort -u -t$'\t' -k2,2 > "$del"
+  else
+    { awk -F'\t' '$1 == "pkg"' "$work/rows" | sort -t$'\t' -k2,2 -k5,5V
+      awk -F'\t' '$1 == "fw"'  "$work/rows" | sort -t$'\t' -k2,2 -k3,3 -k5,5V
+    } \
+    | awk -F'\t' -v KEEP="$KEEP" '
+        { key[NR] = $2; size[NR] = $4; path[NR] = $5; cnt[$2]++ }
+        END {
+          for (i = 1; i <= NR; i++) {
+            seen[key[i]]++
+            if (seen[key[i]] <= cnt[key[i]] - KEEP) print size[i] "\t" path[i]
+          }
+        }
+      ' > "$del"
   fi
 
   local files bytes
@@ -136,14 +137,14 @@ prune_one() {
   if [[ "$files" -le 200 ]]; then
     cut -f2 "$del" | sed 's/^/  DEL /'
   else
-    cut -f2 "$del" | head -n 40 | sed 's/^/  DEL /'
+    head -n 40 "$del" | cut -f2 | sed 's/^/  DEL /'
     echo "  ... ($((files - 40)) more files omitted)"
   fi
 
   if [[ "$files" -gt 0 && "$DRY" != "1" ]]; then
     if [[ "$PURGE_JELL_27" == "1" && "$sub" == "openwrt-feed/jell" ]]; then
       # Native S3 fast-list + include globs avoids per-file HEAD stalls on thousands of objects.
-      rclone delete "$base" --fast-list --checkers 64 --transfers 64 \
+      rclone delete "$base" --fast-list --use-server-modtime --checkers 64 --transfers 64 \
         --include '*-27.[0-9][0-9][0-9].*.apk' \
         --include '*-28.[0-9][0-9][0-9].*.apk' \
         --include '*_27.[0-9][0-9][0-9].*.ipk' \
