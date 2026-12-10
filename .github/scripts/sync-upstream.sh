@@ -67,6 +67,7 @@ FULL_REPOS=(
     ["https://github.com/LazuliKao/luci-theme-fluent.git"]=""
     ["https://github.com/VizzleTF/luci-theme-footstrap"]=""
     ["https://github.com/rchen14b/luci-theme-glass"]=""
+    ["https://github.com/itsmaiGe/luci-theme-7dollar.git"]=""
 )
 
 # ---------------------------------------------------
@@ -86,6 +87,7 @@ SPARSE_REPOS=(
     "kenzok8/openwrt-daede||dae daed luci-app-daede"
     "nikkinikki-org/OpenWrt-nikki||nikki mihomo-alpha mihomo-meta luci-app-nikki"
     "qwe-qaq/luci-app||luci-app-pon-status"
+    "huladabang/luci-theme-maofan||packages"
 )
 
 get_remote_hash_safe() {
