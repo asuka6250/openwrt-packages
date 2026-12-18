@@ -1,0 +1,13 @@
+{
+	"admin/status/taskmanager": {
+		"title": "Task Manager",
+		"order": 25,
+		"action": {
+			"type": "view",
+			"path": "taskmanager/index"
+		},
+		"depends": {
+			"acl": [ "luci-app-taskmanager" ]
+		}
+	}
+}

@@ -1,0 +1,15 @@
+{
+	"luci-app-taskmanager": {
+		"description": "Grant LuCI access to Task Manager real-time monitoring and process management",
+		"read": {
+			"ubus": {
+				"luci.taskmanager": [ "stats", "processes" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"luci.taskmanager": [ "kill" ]
+			}
+		}
+	}
+}

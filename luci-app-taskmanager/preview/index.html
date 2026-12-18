@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenWrt 24.10 Task Manager — Local Preview</title>
+<link rel="stylesheet" href="../htdocs/luci-static/resources/view/taskmanager/taskmanager.css">
+<style>
+	body {
+		margin: 0;
+		padding: 18px 24px;
+		background: #e9ecf1;
+		font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Microsoft YaHei UI", sans-serif;
+		color: #1f2328;
+	}
+	@media (prefers-color-scheme: dark) {
+		body { background: #141414; color: #e6edf3; }
+	}
+	.preview-banner {
+		max-width: 1220px;
+		margin: 0 auto 12px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		font-size: 13px;
+		opacity: 0.9;
+		flex-wrap: wrap;
+	}
+	.preview-container {
+		max-width: 1220px;
+		margin: 0 auto;
+	}
+	.modal-backdrop {
+		position: fixed;
+		inset: 0;
+		background: rgba(0,0,0,0.45);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 9999;
+	}
+	.modal-box {
+		background: #fff;
+		color: #1a1a1a;
+		border-radius: 8px;
+		padding: 18px 22px;
+		max-width: 460px;
+		width: 90%;
+		box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+	}
+	.modal-box h4 { margin: 0 0 10px; }
+	.modal-box .right { text-align: right; margin-top: 14px; }
+	.modal-box .btn {
+		padding: 6px 14px;
+		border-radius: 5px;
+		border: 1px solid #ccc;
+		background: #f3f3f3;
+		cursor: pointer;
+	}
+	.modal-box .btn.important {
+		background: #c42b1c;
+		color: #fff;
+		border-color: #c42b1c;
+	}
+	#toast-area {
+		position: fixed;
+		right: 20px;
+		bottom: 20px;
+		z-index: 9999;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.toast-msg {
+		background: #1f2937;
+		color: #fff;
+		padding: 10px 14px;
+		border-radius: 6px;
+		font-size: 13px;
+		box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+	}
+</style>
+</head>
+<body>
+<div class="preview-banner">
+	<div><strong>OpenWrt 24.10 LuCI Preview</strong> · 模拟 4 核 ARM64 路由器实时遥测数据 (运行真实 <code>index.js</code> &amp; <code>taskmanager.css</code>)</div>
+	<div>
+		<label>语言 / Language:
+			<select id="lang-switch">
+				<option value="zh" selected>简体中文</option>
+				<option value="en">English</option>
+			</select>
+		</label>
+	</div>
+</div>
+<div class="preview-container" id="app">Loading preview...</div>
+<div id="toast-area"></div>
+
+<script>
+(function() {
+	// Minimal zh_Hans dictionary matching po/zh_Hans/taskmanager.po
+	var ZH = {
+		'Task Manager': '任务管理器',
+		'Performance': '性能',
+		'Processes': '进程',
+		'CPU': 'CPU',
+		'Memory': '内存',
+		'Network': '网络',
+		'Update speed': '更新速度',
+		'High (0.5s)': '高 (0.5秒)',
+		'Normal (1s)': '正常 (1秒)',
+		'Low (2s)': '低 (2秒)',
+		'Paused': '已暂停',
+		'Theme': '主题',
+		'Theme: Auto': '主题: 自动',
+		'Theme: Light': '主题: 浅色',
+		'Theme: Dark': '主题: 深色',
+		'Overall utilization': '总体利用率',
+		'Logical processors': '逻辑处理器',
+		'Show kernel times': '显示内核时间',
+		'% Utilization': '利用率 %',
+		'% Utilization per logical processor': '各逻辑处理器利用率 %',
+		'seconds': '秒',
+		'Now': '当前',
+		'Total': '总计',
+		'User': '用户',
+		'Kernel': '内核',
+		'I/O Wait': 'I/O 等待',
+		'IRQ': '中断',
+		'CPU Time Breakdown': 'CPU 时间分布',
+		'Utilization': '利用率',
+		'Speed': '速度',
+		'Temperature': '温度',
+		'Threads': '线程',
+		'Load Average': '平均负载',
+		'Up time': '正常运行时间',
+		'Interrupts': '中断',
+		'Context switches': '上下文切换',
+		'Max speed:': '最大速度:',
+		'Logical processors:': '逻辑处理器:',
+		'Architecture:': '架构:',
+		'Kernel:': '内核版本:',
+		'Running / Blocked:': '运行 / 阻塞:',
+		'Memory usage': '内存使用量',
+		'Memory composition': '内存组合',
+		'In use': '使用中',
+		'Available': '可用',
+		'Cached': '已缓存',
+		'Buffers': '缓冲区',
+		'Shared': '共享内存',
+		'Free': '空闲',
+		'Swap used': '已用交换分区',
+		'Disabled': '未启用',
+		'Total RAM:': '总物理内存:',
+		'Free (raw):': '原始空闲:',
+		'Slab reclaimable:': '可回收 Slab:',
+		'Committed:': '已提交内存:',
+		'Throughput (Solid: Receive · Dashed: Send)': '吞吐量（实线: 接收 · 虚线: 发送）',
+		'Receive': '接收',
+		'Send': '发送',
+		'Link speed': '链路速度',
+		'Total Sent': '累计发送',
+		'Total Received': '累计接收',
+		'Interface:': '网络接口:',
+		'Status:': '状态:',
+		'RX Packets:': '接收数据包:',
+		'TX Packets:': '发送数据包:',
+		'Type a name, PID, user, or command...': '按名称、PID、用户或命令行搜索...',
+		'Kernel threads': '显示内核线程',
+		'Name': '名称',
+		'PID': 'PID',
+		'Status': '状态',
+		'Core': '核心',
+		'Running': '运行中',
+		'Sleeping': '休眠',
+		'Disk sleep': '磁盘等待',
+		'Zombie': '僵尸',
+		'Stopped': '已停止',
+		'Idle': '空闲',
+		'No matching processes.': '没有匹配的进程。',
+		'Loading processes...': '正在加载进程列表...',
+		'Showing %d of %d processes · %d threads': '显示 %d / %d 个进程 · %d 个线程',
+		'Select a process to inspect its command line or end the task.': '选择一个进程以查看完整命令行或结束任务。',
+		'End task': '结束任务',
+		'Force kill': '强制终止',
+		'End Process': '结束进程',
+		'Are you sure you want to send %s to process "%s" (PID %d)?': '确定要向进程 "%2$s" (PID %3$d) 发送 %1$s 信号吗？',
+		'Cancel': '取消',
+		'End Task': '结束任务',
+		'Force Kill': '强制终止',
+		'Sent %s to PID %d (%s).': '已向 PID %2$d (%3$s) 发送 %1$s。'
+	};
+
+	var currentLang = 'zh';
+	window._ = function(s) {
+		return currentLang === 'zh' ? (ZH[s] || s) : s;
+	};
+
+	// LuCI String.prototype.format shim (supports %s, %d, %1$s, %2$d...)
+	String.prototype.format = function() {
+		var args = arguments;
+		var idx = 0;
+		return this.replace(/%(?:(\d+)\$)?([sd])/g, function(_, pos) {
+			var v = pos ? args[parseInt(pos, 10) - 1] : args[idx++];
+			return v != null ? String(v) : '';
+		});
+	};
+
+	// LuCI E() DOM builder shim
+	window.E = function(tag, attrs, children) {
+		var el = document.createElement(tag);
+		if (attrs && typeof attrs === 'object' && !Array.isArray(attrs) && !(attrs instanceof Node)) {
+			Object.keys(attrs).forEach(function(k) {
+				var v = attrs[k];
+				if (v == null) return;
+				if (typeof v === 'function') {
+					el.addEventListener(k, v);
+				} else if (k === 'class') {
+					el.className = v;
+				} else if (k === 'checked' && v) {
+					el.checked = true;
+				} else if (k === 'selected' && v) {
+					el.selected = true;
+				} else if (k === 'disabled' && v) {
+					el.disabled = true;
+				} else {
+					el.setAttribute(k, v);
+				}
+			});
+		} else if (attrs != null) {
+			children = attrs;
+		}
+		function append(c) {
+			if (c == null) return;
+			if (Array.isArray(c)) c.forEach(append);
+			else if (c instanceof Node) el.appendChild(c);
+			else el.appendChild(document.createTextNode(String(c)));
+		}
+		append(children);
+		return el;
+	};
+
+	window.L = {
+		resource: function(p) {
+			return '../htdocs/luci-static/resources/' + p;
+		}
+	};
+
+	// LuCI modules shim
+	var domMod = {
+		content: function(node, children) {
+			node.innerHTML = '';
+			if (children == null) return;
+			(Array.isArray(children) ? children : [children]).forEach(function(c) {
+				if (c instanceof Node) node.appendChild(c);
+				else if (c != null) node.appendChild(document.createTextNode(String(c)));
+			});
+		}
+	};
+
+	var modalEl = null;
+	var uiMod = {
+		showModal: function(title, body) {
+			uiMod.hideModal();
+			modalEl = E('div', { 'class': 'modal-backdrop' }, [
+				E('div', { 'class': 'modal-box' }, [
+					E('h4', {}, title)
+				].concat(body))
+			]);
+			document.body.appendChild(modalEl);
+		},
+		hideModal: function() {
+			if (modalEl && modalEl.parentNode) modalEl.parentNode.removeChild(modalEl);
+			modalEl = null;
+		},
+		addNotification: function(title, content) {
+			var area = document.getElementById('toast-area');
+			var t = E('div', { 'class': 'toast-msg' }, [ content ]);
+			area.appendChild(t);
+			setTimeout(function() { if (t.parentNode) t.parentNode.removeChild(t); }, 3200);
+		}
+	};
+
+	var pollTimers = new Map();
+	var pollMod = {
+		add: function(fn, interval) {
+			var id = setInterval(fn, Math.max(250, interval * 1000));
+			pollTimers.set(fn, id);
+		},
+		remove: function(fn) {
+			if (pollTimers.has(fn)) {
+				clearInterval(pollTimers.get(fn));
+				pollTimers.delete(fn);
+			}
+		}
+	};
+
+	// Realistic OpenWrt 24.10 simulator
+	var sim = {
+		t: 0,
+		uptime: 218432,
+		intr: 9482100,
+		ctxt: 28194200,
+		cores: [0, 1, 2, 3].map(function(id) {
+			return { id: id, user: 10000, nice: 120, system: 4200, idle: 90000, iowait: 400, irq: 600, softirq: 1100, steal: 0 };
+		}),
+		net: [
+			{ name: 'wan', rx_bytes: 18429104200, tx_bytes: 3421980100, rx_packets: 14829102, tx_packets: 6120912, operstate: 'up', speed_mbps: 1000 },
+			{ name: 'br-lan', rx_bytes: 9821048200, tx_bytes: 17921840100, rx_packets: 8421092, tx_packets: 13821902, operstate: 'up', speed_mbps: 2500 },
+			{ name: 'eth0', rx_bytes: 2104918200, tx_bytes: 829102100, rx_packets: 2190120, tx_packets: 1029120, operstate: 'up', speed_mbps: 1000 }
+		],
+		procs: [
+			{ pid: 1, ppid: 0, name: 'procd', cmdline: '/sbin/procd', user: 'root', state: 'S', threads: 1, utime: 120, stime: 180, rss_kb: 3840, cpu_last: 0, is_kernel: false, load: 0.2 },
+			{ pid: 412, ppid: 1, name: 'ubusd', cmdline: '/sbin/ubusd', user: 'ubus', state: 'S', threads: 1, utime: 300, stime: 420, rss_kb: 2450, cpu_last: 1, is_kernel: false, load: 0.5 },
+			{ pid: 891, ppid: 1, name: 'rpcd', cmdline: '/sbin/rpcd -s /var/run/ubus/ubus.sock -t 30', user: 'root', state: 'R', threads: 1, utime: 450, stime: 380, rss_kb: 6120, cpu_last: 2, is_kernel: false, load: 1.4 },
+			{ pid: 1024, ppid: 1, name: 'uhttpd', cmdline: '/usr/sbin/uhttpd -f -h /www -r OpenWrt -x /cgi-bin -u /ubus', user: 'root', state: 'S', threads: 2, utime: 520, stime: 290, rss_kb: 8920, cpu_last: 0, is_kernel: false, load: 1.1 },
+			{ pid: 1280, ppid: 1, name: 'dnsmasq', cmdline: '/usr/sbin/dnsmasq -C /var/etc/dnsmasq.conf.cfg01411c', user: 'dnsmasq', state: 'S', threads: 1, utime: 980, stime: 410, rss_kb: 14200, cpu_last: 3, is_kernel: false, load: 2.3 },
+			{ pid: 1512, ppid: 1, name: 'hostapd', cmdline: '/usr/sbin/hostapd -s -g /var/run/hostapd/global', user: 'network', state: 'S', threads: 2, utime: 1420, stime: 860, rss_kb: 18640, cpu_last: 1, is_kernel: false, load: 3.8 },
+			{ pid: 1920, ppid: 1, name: 'sing-box', cmdline: '/usr/bin/sing-box run -c /etc/sing-box/config.json', user: 'root', state: 'R', threads: 9, utime: 8210, stime: 3120, rss_kb: 54200, cpu_last: 2, is_kernel: false, load: 14.5 },
+			{ pid: 2145, ppid: 1, name: 'netifd', cmdline: '/sbin/netifd', user: 'root', state: 'S', threads: 1, utime: 610, stime: 430, rss_kb: 5120, cpu_last: 0, is_kernel: false, load: 0.8 },
+			{ pid: 2490, ppid: 1, name: 'dropbear', cmdline: '/usr/sbin/dropbear -F -P /var/run/dropbear.1.pid -p 22', user: 'root', state: 'S', threads: 1, utime: 210, stime: 120, rss_kb: 3180, cpu_last: 3, is_kernel: false, load: 0.3 },
+			{ pid: 2810, ppid: 1, name: 'adguardhome', cmdline: '/usr/bin/AdGuardHome -c /etc/adguardhome.yaml -w /var/adguardhome', user: 'root', state: 'S', threads: 11, utime: 4120, stime: 1620, rss_kb: 68400, cpu_last: 1, is_kernel: false, load: 6.2 },
+			{ pid: 14, ppid: 2, name: 'ksoftirqd/0', cmdline: '[ksoftirqd/0]', user: 'root', state: 'S', threads: 1, utime: 0, stime: 3200, rss_kb: 0, cpu_last: 0, is_kernel: true, load: 2.1 },
+			{ pid: 22, ppid: 2, name: 'kworker/u8:1', cmdline: '[kworker/u8:1]', user: 'root', state: 'I', threads: 1, utime: 0, stime: 1450, rss_kb: 0, cpu_last: 2, is_kernel: true, load: 0.9 }
+		]
+	};
+
+	function stepSim() {
+		sim.t += 1;
+		sim.uptime += 1;
+		var wave = 22 + Math.sin(sim.t * 0.28) * 14 + Math.cos(sim.t * 0.11) * 8;
+		var total = { user: 0, nice: 0, system: 0, idle: 0, iowait: 0, irq: 0, softirq: 0, steal: 0 };
+
+		sim.cores.forEach(function(c, idx) {
+			var busy = Math.max(4, Math.min(92, wave + (idx === 0 ? 9 : idx === 2 ? -5 : 2) + (Math.random() - 0.5) * 16));
+			var kern = busy * (0.28 + Math.random() * 0.14);
+			var user = busy - kern;
+			var iow = Math.random() * 2.5;
+			var irq = kern * 0.35;
+			var sys = kern - irq;
+			var idle = Math.max(1, 100 - user - sys - irq - iow);
+
+			c.user += Math.round(user);
+			c.system += Math.round(sys);
+			c.softirq += Math.round(irq);
+			c.iowait += Math.round(iow);
+			c.idle += Math.round(idle);
+
+			total.user += c.user;
+			total.nice += c.nice;
+			total.system += c.system;
+			total.idle += c.idle;
+			total.iowait += c.iowait;
+			total.irq += c.irq;
+			total.softirq += c.softirq;
+		});
+
+		sim.intr += Math.round(3500 + wave * 120 + Math.random() * 800);
+		sim.ctxt += Math.round(8200 + wave * 280 + Math.random() * 1400);
+
+		// Advance network counters
+		var rxDelta = Math.round((4.5 + Math.sin(sim.t * 0.35) * 3.2 + Math.random() * 2.5) * 125000);
+		var txDelta = Math.round((1.2 + Math.cos(sim.t * 0.25) * 0.8 + Math.random() * 0.7) * 125000);
+		sim.net[0].rx_bytes += rxDelta;
+		sim.net[0].tx_bytes += txDelta;
+		sim.net[0].rx_packets += Math.round(rxDelta / 920);
+		sim.net[0].tx_packets += Math.round(txDelta / 780);
+		sim.net[1].rx_bytes += txDelta;
+		sim.net[1].tx_bytes += rxDelta;
+		sim.net[1].rx_packets += Math.round(txDelta / 780);
+		sim.net[1].tx_packets += Math.round(rxDelta / 920);
+		sim.net[2].rx_bytes += Math.round(rxDelta * 0.22);
+		sim.net[2].tx_bytes += Math.round(txDelta * 0.25);
+
+		// Advance process ticks
+		sim.procs.forEach(function(p) {
+			var jitter = Math.max(0, p.load * (0.6 + Math.random() * 0.9));
+			p.utime += Math.round(jitter * 2.8);
+			p.stime += Math.round(jitter * 1.1);
+		});
+
+		var usedNoise = Math.round(Math.sin(sim.t * 0.12) * 8400);
+		return {
+			timestamp_ms: Date.now(),
+			uptime: sim.uptime,
+			loadavg: [ +(0.32 + wave / 65).toFixed(2), +(0.45 + wave / 90).toFixed(2), 0.58 ],
+			procs_running: 2,
+			procs_blocked: 0,
+			procs_total: 86,
+			threads_total: 158,
+			ctxt: sim.ctxt,
+			intr: sim.intr,
+			cpu_info: {
+				model: 'MediaTek Filogic 830 (ARM Cortex-A53)',
+				board: 'GL.iNet GL-MT6000',
+				arch: 'aarch64_cortex-a53',
+				kernel: '6.6.73',
+				hostname: 'OpenWrt-24.10',
+				cores: 4,
+				freq_cur_khz: wave > 30 ? 2000000 : 1600000,
+				freq_max_khz: 2000000,
+				per_core_freq_khz: [2000000, 2000000, 1600000, 1600000],
+				temps: [ { label: 'cpu-thermal', temp_c: +(49.2 + wave * 0.15).toFixed(1) } ]
+			},
+			cpu: {
+				total: total,
+				cores: sim.cores.map(function(c) { return Object.assign({}, c); })
+			},
+			memory: {
+				total_kb: 1048576,
+				free_kb: 248000 - usedNoise,
+				available_kb: 562000 - usedNoise,
+				buffers_kb: 42000,
+				cached_kb: 264000,
+				sreclaimable_kb: 38000,
+				shmem_kb: 12400,
+				swap_total_kb: 0,
+				swap_free_kb: 0,
+				committed_kb: 412000
+			},
+			network: sim.net.map(function(n) { return Object.assign({}, n); })
+		};
+	}
+
+	var rpcMod = {
+		declare: function(spec) {
+			return function() {
+				var args = Array.prototype.slice.call(arguments);
+				if (spec.method === 'stats') {
+					return Promise.resolve(stepSim());
+				}
+				if (spec.method === 'processes') {
+					var tot = sim.cores.reduce(function(acc, c) {
+						return acc + c.user + c.nice + c.system + c.idle + c.iowait + c.irq + c.softirq;
+					}, 0);
+					return Promise.resolve({
+						timestamp_ms: Date.now(),
+						total_cpu_ticks: tot,
+						core_count: 4,
+						mem_total_kb: 1048576,
+						procs_total: sim.procs.length,
+						threads_total: sim.procs.reduce(function(a, p) { return a + p.threads; }, 0),
+						processes: sim.procs.map(function(p) { return Object.assign({}, p); })
+					});
+				}
+				if (spec.method === 'kill') {
+					var pid = args[0], sig = args[1];
+					if (pid <= 1) return Promise.resolve({ ok: false, error: 'Refusing to signal PID <= 1' });
+					sim.procs = sim.procs.filter(function(p) { return p.pid !== pid; });
+					return Promise.resolve({ ok: true, pid: pid, signal: sig });
+				}
+				return Promise.resolve({});
+			};
+		}
+	};
+
+	var viewMod = {
+		extend: function(proto) { return proto; }
+	};
+
+	var viewInstance = null;
+	var rawCode = null;
+
+	function mountView() {
+		// Clear old timers
+		pollTimers.forEach(function(id) { clearInterval(id); });
+		pollTimers.clear();
+		if (viewInstance && viewInstance._fastTimer)
+			clearInterval(viewInstance._fastTimer);
+
+		var fn = new Function('view', 'rpc', 'poll', 'ui', 'dom', rawCode);
+		viewInstance = fn(viewMod, rpcMod, pollMod, uiMod, domMod);
+		viewInstance.ensureCss = function() {}; // already linked
+		viewInstance.load().then(function(initial) {
+			var node = viewInstance.render(initial);
+			var app = document.getElementById('app');
+			app.innerHTML = '';
+			app.appendChild(node);
+		});
+	}
+
+	document.getElementById('lang-switch').addEventListener('change', function(ev) {
+		currentLang = ev.target.value;
+		if (rawCode) mountView();
+	});
+
+	fetch('../htdocs/luci-static/resources/view/taskmanager/index.js')
+		.then(function(r) {
+			if (!r.ok) throw new Error('HTTP ' + r.status);
+			return r.text();
+		})
+		.then(function(code) {
+			rawCode = code;
+			mountView();
+		})
+		.catch(function(err) {
+			document.getElementById('app').innerHTML =
+				'<div style="background:#fff;padding:20px;border-radius:8px;border:1px solid #ddd;line-height:1.7;">' +
+				'<h3>请通过本地 HTTP 服务打开预览（避免浏览器 file:// CORS 限制）</h3>' +
+				'<p>在 <code>luci-app-taskmanager</code> 目录下执行以下任意命令后访问 <code>http://localhost:8080/preview/</code>：</p>' +
+				'<pre style="background:#f5f5f5;padding:10px;border-radius:6px;">python -m http.server 8080</pre>' +
+				'<p style="color:#666;font-size:12px;">Error: ' + err.message + '</p></div>';
+		});
+})();
+</script>
+</body>
+</html>

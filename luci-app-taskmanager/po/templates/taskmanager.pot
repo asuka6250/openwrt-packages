@@ -1,0 +1,293 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Task Manager"
+msgstr ""
+
+msgid "Performance"
+msgstr ""
+
+msgid "Processes"
+msgstr ""
+
+msgid "CPU"
+msgstr ""
+
+msgid "Memory"
+msgstr ""
+
+msgid "Network"
+msgstr ""
+
+msgid "Update speed"
+msgstr ""
+
+msgid "High (0.5s)"
+msgstr ""
+
+msgid "Normal (1s)"
+msgstr ""
+
+msgid "Low (2s)"
+msgstr ""
+
+msgid "Paused"
+msgstr ""
+
+msgid "Theme"
+msgstr ""
+
+msgid "Theme: Auto"
+msgstr ""
+
+msgid "Theme: Light"
+msgstr ""
+
+msgid "Theme: Dark"
+msgstr ""
+
+msgid "Overall utilization"
+msgstr ""
+
+msgid "Logical processors"
+msgstr ""
+
+msgid "Show kernel times"
+msgstr ""
+
+msgid "% Utilization"
+msgstr ""
+
+msgid "% Utilization per logical processor"
+msgstr ""
+
+msgid "seconds"
+msgstr ""
+
+msgid "Now"
+msgstr ""
+
+msgid "Total"
+msgstr ""
+
+msgid "User"
+msgstr ""
+
+msgid "Kernel"
+msgstr ""
+
+msgid "I/O Wait"
+msgstr ""
+
+msgid "IRQ"
+msgstr ""
+
+msgid "CPU Time Breakdown"
+msgstr ""
+
+msgid "Utilization"
+msgstr ""
+
+msgid "Speed"
+msgstr ""
+
+msgid "Big"
+msgstr ""
+
+msgid "Little"
+msgstr ""
+
+msgid "Mid"
+msgstr ""
+
+msgid "Temperature"
+msgstr ""
+
+msgid "Threads"
+msgstr ""
+
+msgid "Load Average"
+msgstr ""
+
+msgid "Up time"
+msgstr ""
+
+msgid "Interrupts"
+msgstr ""
+
+msgid "Context switches"
+msgstr ""
+
+msgid "Max speed:"
+msgstr ""
+
+msgid "Logical processors:"
+msgstr ""
+
+msgid "Architecture:"
+msgstr ""
+
+msgid "Kernel:"
+msgstr ""
+
+msgid "Running / Blocked:"
+msgstr ""
+
+msgid "Memory usage"
+msgstr ""
+
+msgid "Memory composition"
+msgstr ""
+
+msgid "In use"
+msgstr ""
+
+msgid "Available"
+msgstr ""
+
+msgid "Cached"
+msgstr ""
+
+msgid "Buffers"
+msgstr ""
+
+msgid "Shared"
+msgstr ""
+
+msgid "Free"
+msgstr ""
+
+msgid "Swap used"
+msgstr ""
+
+msgid "Disabled"
+msgstr ""
+
+msgid "Total RAM:"
+msgstr ""
+
+msgid "Free (raw):"
+msgstr ""
+
+msgid "Slab reclaimable:"
+msgstr ""
+
+msgid "Committed:"
+msgstr ""
+
+msgid "Throughput (Solid: Receive · Dashed: Send)"
+msgstr ""
+
+msgid "Receive"
+msgstr ""
+
+msgid "Send"
+msgstr ""
+
+msgid "Link speed"
+msgstr ""
+
+msgid "Total Sent"
+msgstr ""
+
+msgid "Total Received"
+msgstr ""
+
+msgid "Interface:"
+msgstr ""
+
+msgid "Status:"
+msgstr ""
+
+msgid "RX Packets:"
+msgstr ""
+
+msgid "TX Packets:"
+msgstr ""
+
+msgid "Type a name, PID, user, or command..."
+msgstr ""
+
+msgid "Kernel threads"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "PID"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Core"
+msgstr ""
+
+msgid "CPU Core"
+msgstr ""
+
+msgid "Running"
+msgstr ""
+
+msgid "Sleeping"
+msgstr ""
+
+msgid "Disk sleep"
+msgstr ""
+
+msgid "Zombie"
+msgstr ""
+
+msgid "Stopped"
+msgstr ""
+
+msgid "Idle"
+msgstr ""
+
+msgid "No matching processes."
+msgstr ""
+
+msgid "Loading processes..."
+msgstr ""
+
+msgid "Showing %d of %d processes · %d threads"
+msgstr ""
+
+msgid "Select a process to inspect its command line or end the task."
+msgstr ""
+
+msgid "End task"
+msgstr ""
+
+msgid "Force kill"
+msgstr ""
+
+msgid "End Process"
+msgstr ""
+
+msgid "Are you sure you want to send %s to process \"%s\" (PID %d)?"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "End Task"
+msgstr ""
+
+msgid "Force Kill"
+msgstr ""
+
+msgid "Sent %s to PID %d (%s)."
+msgstr ""
+
+msgid "Failed to signal PID %d: %s"
+msgstr ""
+
+msgid "RPC error: %s"
+msgstr ""
+
+msgid "Task Manager backend unavailable"
+msgstr ""
+
+msgid "Could not reach ubus service \"luci.taskmanager\". Please ensure rpcd-mod-ucode is installed and run \"/etc/init.d/rpcd restart\"."
+msgstr ""

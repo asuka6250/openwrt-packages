@@ -1,0 +1,296 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh_Hans\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Task Manager"
+msgstr "任务管理器"
+
+msgid "Performance"
+msgstr "性能"
+
+msgid "Processes"
+msgstr "进程"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "Memory"
+msgstr "内存"
+
+msgid "Network"
+msgstr "网络"
+
+msgid "Update speed"
+msgstr "更新速度"
+
+msgid "High (0.5s)"
+msgstr "高 (0.5秒)"
+
+msgid "Normal (1s)"
+msgstr "正常 (1秒)"
+
+msgid "Low (2s)"
+msgstr "低 (2秒)"
+
+msgid "Paused"
+msgstr "已暂停"
+
+msgid "Theme"
+msgstr "主题"
+
+msgid "Theme: Auto"
+msgstr "主题: 自动"
+
+msgid "Theme: Light"
+msgstr "主题: 浅色"
+
+msgid "Theme: Dark"
+msgstr "主题: 深色"
+
+msgid "Overall utilization"
+msgstr "总体利用率"
+
+msgid "Logical processors"
+msgstr "逻辑处理器"
+
+msgid "Show kernel times"
+msgstr "显示内核时间"
+
+msgid "% Utilization"
+msgstr "利用率 %"
+
+msgid "% Utilization per logical processor"
+msgstr "各逻辑处理器利用率 %"
+
+msgid "seconds"
+msgstr "秒"
+
+msgid "Now"
+msgstr "当前"
+
+msgid "Total"
+msgstr "总计"
+
+msgid "User"
+msgstr "用户"
+
+msgid "Kernel"
+msgstr "内核"
+
+msgid "I/O Wait"
+msgstr "I/O 等待"
+
+msgid "IRQ"
+msgstr "中断"
+
+msgid "CPU Time Breakdown"
+msgstr "CPU 时间分布"
+
+msgid "Utilization"
+msgstr "利用率"
+
+msgid "Speed"
+msgstr "速度"
+
+msgid "Big"
+msgstr "大核"
+
+msgid "Little"
+msgstr "小核"
+
+msgid "Mid"
+msgstr "中核"
+
+msgid "Temperature"
+msgstr "温度"
+
+msgid "Threads"
+msgstr "线程"
+
+msgid "Load Average"
+msgstr "平均负载"
+
+msgid "Up time"
+msgstr "正常运行时间"
+
+msgid "Interrupts"
+msgstr "中断"
+
+msgid "Context switches"
+msgstr "上下文切换"
+
+msgid "Max speed:"
+msgstr "最大速度:"
+
+msgid "Logical processors:"
+msgstr "逻辑处理器:"
+
+msgid "Architecture:"
+msgstr "架构:"
+
+msgid "Kernel:"
+msgstr "内核版本:"
+
+msgid "Running / Blocked:"
+msgstr "运行 / 阻塞:"
+
+msgid "Memory usage"
+msgstr "内存使用量"
+
+msgid "Memory composition"
+msgstr "内存组合"
+
+msgid "In use"
+msgstr "使用中"
+
+msgid "Available"
+msgstr "可用"
+
+msgid "Cached"
+msgstr "已缓存"
+
+msgid "Buffers"
+msgstr "缓冲区"
+
+msgid "Shared"
+msgstr "共享内存"
+
+msgid "Free"
+msgstr "空闲"
+
+msgid "Swap used"
+msgstr "已用交换分区"
+
+msgid "Disabled"
+msgstr "未启用"
+
+msgid "Total RAM:"
+msgstr "总物理内存:"
+
+msgid "Free (raw):"
+msgstr "原始空闲:"
+
+msgid "Slab reclaimable:"
+msgstr "可回收 Slab:"
+
+msgid "Committed:"
+msgstr "已提交内存:"
+
+msgid "Throughput (Solid: Receive · Dashed: Send)"
+msgstr "吞吐量（实线: 接收 · 虚线: 发送）"
+
+msgid "Receive"
+msgstr "接收"
+
+msgid "Send"
+msgstr "发送"
+
+msgid "Link speed"
+msgstr "链路速度"
+
+msgid "Total Sent"
+msgstr "累计发送"
+
+msgid "Total Received"
+msgstr "累计接收"
+
+msgid "Interface:"
+msgstr "网络接口:"
+
+msgid "Status:"
+msgstr "状态:"
+
+msgid "RX Packets:"
+msgstr "接收数据包:"
+
+msgid "TX Packets:"
+msgstr "发送数据包:"
+
+msgid "Type a name, PID, user, or command..."
+msgstr "按名称、PID、用户或命令行搜索..."
+
+msgid "Kernel threads"
+msgstr "显示内核线程"
+
+msgid "Name"
+msgstr "名称"
+
+msgid "PID"
+msgstr "PID"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Core"
+msgstr "核心"
+
+msgid "CPU Core"
+msgstr "处理器"
+
+msgid "Running"
+msgstr "运行中"
+
+msgid "Sleeping"
+msgstr "休眠"
+
+msgid "Disk sleep"
+msgstr "磁盘等待"
+
+msgid "Zombie"
+msgstr "僵尸"
+
+msgid "Stopped"
+msgstr "已停止"
+
+msgid "Idle"
+msgstr "空闲"
+
+msgid "No matching processes."
+msgstr "没有匹配的进程。"
+
+msgid "Loading processes..."
+msgstr "正在加载进程列表..."
+
+msgid "Showing %d of %d processes · %d threads"
+msgstr "显示 %d / %d 个进程 · %d 个线程"
+
+msgid "Select a process to inspect its command line or end the task."
+msgstr "选择一个进程以查看完整命令行或结束任务。"
+
+msgid "End task"
+msgstr "结束任务"
+
+msgid "Force kill"
+msgstr "强制终止"
+
+msgid "End Process"
+msgstr "结束进程"
+
+msgid "Are you sure you want to send %s to process \"%s\" (PID %d)?"
+msgstr "确定要向进程 \"%2$s\" (PID %3$d) 发送 %1$s 信号吗？"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "End Task"
+msgstr "结束任务"
+
+msgid "Force Kill"
+msgstr "强制终止"
+
+msgid "Sent %s to PID %d (%s)."
+msgstr "已向 PID %2$d (%3$s) 发送 %1$s。"
+
+msgid "Failed to signal PID %d: %s"
+msgstr "向 PID %d 发送信号失败: %s"
+
+msgid "RPC error: %s"
+msgstr "RPC 错误: %s"
+
+msgid "Task Manager backend unavailable"
+msgstr "任务管理器后端不可用"
+
+msgid "Could not reach ubus service \"luci.taskmanager\". Please ensure rpcd-mod-ucode is installed and run \"/etc/init.d/rpcd restart\"."
+msgstr "无法连接到 ubus 服务 \"luci.taskmanager\"。请确认已安装 rpcd-mod-ucode，并在路由器上执行 \"/etc/init.d/rpcd restart\"。"

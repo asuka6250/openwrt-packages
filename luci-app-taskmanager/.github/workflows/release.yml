@@ -1,0 +1,208 @@
+name: Build & Release (IPK + APK)
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      openwrt_version:
+        description: 'OpenWrt 25.12 SDK version for .apk build'
+        required: true
+        default: '25.12.6'
+        type: string
+      target:
+        description: 'OpenWrt SDK target (all-arch package works on any 25.x device)'
+        required: true
+        default: 'rockchip/armv8'
+        type: string
+      create_release:
+        description: 'Publish artifacts to GitHub Release'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipk:
+    name: Build .ipk (OpenWrt 24.10 / opkg)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate JSON and shell scripts
+        run: |
+          python3 -m json.tool root/usr/share/luci/menu.d/luci-app-taskmanager.json >/dev/null
+          python3 -m json.tool root/usr/share/rpcd/acl.d/luci-app-taskmanager.json >/dev/null
+          sh -n build-ipk.sh
+
+      - name: Build .ipk package
+        run: |
+          rm -rf dist-ipk
+          python3 build_ipk.py --out-dir dist-ipk
+          ls -lh dist-ipk/
+
+      - name: Upload .ipk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-ipk
+          path: dist-ipk/*.ipk
+          retention-days: 30
+
+  build-apk:
+    name: Build .apk (OpenWrt 25.x / apk)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve SDK parameters
+        id: sdk
+        run: |
+          OWRT_VER="${{ inputs.openwrt_version }}"
+          OWRT_TARGET="${{ inputs.target }}"
+          [ -n "$OWRT_VER" ] || OWRT_VER="25.12.6"
+          [ -n "$OWRT_TARGET" ] || OWRT_TARGET="rockchip/armv8"
+          echo "openwrt_version=${OWRT_VER}" >> "$GITHUB_OUTPUT"
+          echo "target=${OWRT_TARGET}" >> "$GITHUB_OUTPUT"
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zstd file gawk gettext libncurses-dev zlib1g-dev python3 rsync unzip
+
+      - name: Download & extract OpenWrt SDK
+        env:
+          OWRT_VER: ${{ steps.sdk.outputs.openwrt_version }}
+          OWRT_TARGET: ${{ steps.sdk.outputs.target }}
+        run: |
+          BASE_URL="https://downloads.openwrt.org/releases/${OWRT_VER}/targets/${OWRT_TARGET}"
+          curl -fsSL "${BASE_URL}/sha256sums" -o sha256sums
+          SDK_LINE="$(grep 'openwrt-sdk-.*\.tar\.zst$' sha256sums | head -n 1 | tr -d '\r' || true)"
+          if [ -z "${SDK_LINE}" ]; then
+            echo "OpenWrt ${OWRT_VER} (${OWRT_TARGET}) SDK not found."
+            exit 1
+          fi
+          SDK_FILE="$(echo "${SDK_LINE}" | awk '{print $2}' | sed 's/^\*//')"
+          echo "Downloading ${SDK_FILE} ..."
+          curl -fL --retry 3 "${BASE_URL}/${SDK_FILE}" -o "${SDK_FILE}"
+          echo "${SDK_LINE}" | sha256sum -c -
+          mkdir -p sdk
+          tar --zstd -xf "${SDK_FILE}" -C sdk --strip-components=1
+          rm -f "${SDK_FILE}" sha256sums
+
+      - name: Prepare package in SDK
+        run: |
+          mkdir -p sdk/package/luci-app-taskmanager
+          rsync -a \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='sdk' \
+            --exclude='dist*' \
+            --exclude='docs' \
+            --exclude='preview' \
+            ./ sdk/package/luci-app-taskmanager/
+
+      - name: Compile .apk package
+        run: |
+          export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          cd sdk
+          echo "CONFIG_PACKAGE_luci-app-taskmanager=m" >> .config
+          make defconfig
+          grep -q '^CONFIG_USE_APK=y' .config || {
+            echo "ERROR: SDK does not have CONFIG_USE_APK=y enabled."
+            exit 1
+          }
+          make package/luci-app-taskmanager/compile V=s
+
+      - name: Collect .apk artifact
+        run: |
+          mkdir -p dist-apk
+          find sdk/bin -type f -name 'luci-app-taskmanager*.apk' -exec cp -v {} dist-apk/ \;
+          if ! ls dist-apk/*.apk >/dev/null 2>&1; then
+            echo "No .apk package produced!"
+            find sdk/bin -maxdepth 5
+            exit 1
+          fi
+          ls -lh dist-apk/
+
+      - name: Upload .apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-apk
+          path: dist-apk/*.apk
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: [ build-ipk, build-apk ]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-release
+          merge-multiple: true
+
+      - name: Generate checksums & release body
+        id: rel
+        run: |
+          VER="$(tr -d '[:space:]' < VERSION)"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v${VER}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          (cd dist-release && sha256sum *.ipk *.apk > sha256sums.txt)
+          ls -lh dist-release/
+          cat dist-release/sha256sums.txt
+
+          TAG_NOTES="$(git tag -l --format='%(contents)' "${TAG}" || true)"
+          {
+            echo "仿 Windows 11 任务管理器风格的 OpenWrt LuCI 实时监控插件（全架构通用 \`all\`，内置简体中文语言包）。"
+            if [ -n "${TAG_NOTES}" ]; then
+              echo ""
+              echo "### 本次更新内容"
+              echo "${TAG_NOTES}"
+            fi
+            echo ""
+            echo "### 安装命令"
+            echo ""
+            echo "**OpenWrt 24.10 / ImmortalWrt (\`.ipk\` / \`opkg\`)**："
+            echo '```sh'
+            echo "opkg install /tmp/luci-app-taskmanager_*_all.ipk"
+            echo '```'
+            echo ""
+            echo "**OpenWrt 25.x (\`.apk\` / \`apk\`)**："
+            echo '```sh'
+            echo "apk add --allow-untrusted /tmp/luci-app-taskmanager-*.apk"
+            echo '```'
+            echo ""
+            echo "安装完成后刷新 LuCI 网页，进入 **状态 (Status) → 任务管理器 (Task Manager)** 即可使用。"
+          } > dist-release/RELEASE_BODY.md
+          cat dist-release/RELEASE_BODY.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.rel.outputs.tag }}
+          name: luci-app-taskmanager ${{ steps.rel.outputs.tag }} (IPK + APK)
+          generate_release_notes: true
+          body_path: dist-release/RELEASE_BODY.md
+          files: |
+            dist-release/*.ipk
+            dist-release/*.apk
+            dist-release/sha256sums.txt
