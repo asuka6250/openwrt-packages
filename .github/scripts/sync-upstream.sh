@@ -68,6 +68,7 @@ FULL_REPOS=(
     ["https://github.com/VizzleTF/luci-theme-footstrap"]=""
     ["https://github.com/rchen14b/luci-theme-glass"]=""
     ["https://github.com/itsmaiGe/luci-theme-7dollar.git"]=""
+    ["https://github.com/nuo12138/luci-app-taskmanager.git"]=""
 )
 
 # ---------------------------------------------------
