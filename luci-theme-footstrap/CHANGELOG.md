@@ -1,4 +1,4 @@
-## [Unreleased]
+## [0.14.23] — 2026-12-20
 
 ### Changed
 
@@ -9,6 +9,8 @@
 - **The Submenus row added in 0.14.22 for hover or click is called Open submenus.** It sat under the Keep open / Auto-collapse row, which is also called Submenus, so the Interface tab showed two identical labels for different settings.
 
 - **An interface's description shows as a small dimmed line under its name on Network → Interfaces.** LuCI added the `.ifacebox-descr` class for the interface and port views and styled it in every theme; footstrap now carries the same rule, so a sync to openwrt/luci no longer drops it.
+
+- **DAWN's Network Overview no longer breaks words in the middle ([#108](https://github.com/VizzleTF/luci-theme-footstrap/issues/108)).** Its Clients table sits inside a cell of another table, and the theme let values break at any letter, so HT and VHT shrank to about 40px and "Available" took four lines. A table that holds another table now breaks between words, and scrolls sideways when the window is too narrow for it.
 
 ## [0.14.22] — 2026-11-28
 
@@ -4864,6 +4866,7 @@ line, not one per tag. The individual patch releases are in the git history.
   nested `calc()`, which broke the layout outright. JS minification came back in 0.7.12,
   once jsmin was proven safe by a token-equivalence gate.
 
+[0.14.23]: https://github.com/VizzleTF/luci-theme-footstrap/compare/v0.14.22...v0.14.23
 [0.14.22]: https://github.com/VizzleTF/luci-theme-footstrap/compare/v0.14.21...v0.14.22
 [0.14.21]: https://github.com/VizzleTF/luci-theme-footstrap/compare/v0.14.20...v0.14.21
 [0.14.20]: https://github.com/VizzleTF/luci-theme-footstrap/compare/v0.14.19...v0.14.20
