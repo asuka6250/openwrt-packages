@@ -6,6 +6,9 @@
 'require dom';
 
 var HISTORY_LEN = 60;
+var textCollator = (typeof Intl !== 'undefined' && Intl.Collator)
+	? new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+	: null;
 
 var callStats = rpc.declare({
 	object: 'luci.taskmanager',
@@ -45,7 +48,7 @@ function formatFreqShort(khz) {
 function formatCpuRange(cpus) {
 	if (!cpus || !cpus.length) return '';
 	if (cpus.length === 1) return String(cpus[0]);
-	var sorted = cpus.slice().sort(function(a, b) { return a - b; });
+	var sorted = cpus.toSorted(function(a, b) { return a - b; });
 	var contiguous = true;
 	for (var i = 1; i < sorted.length; i++) {
 		if (sorted[i] !== sorted[i - 1] + 1) {
@@ -318,7 +321,7 @@ return view.extend({
 			var link = E('link', {
 				id: id,
 				rel: 'stylesheet',
-				href: L.resource('view/taskmanager/taskmanager.css') + '?v=1.4.5'
+				href: L.resource('view/taskmanager/taskmanager.css') + '?v=1.5.2'
 			});
 			document.head.appendChild(link);
 		}
@@ -1598,16 +1601,28 @@ return view.extend({
 		var key = st.sortBy;
 		var dir = st.sortDesc ? -1 : 1;
 		filtered.sort(function(a, b) {
-			var va, vb;
-			if (key === 'name') { va = a.name.toLowerCase(); vb = b.name.toLowerCase(); }
-			else if (key === 'user') { va = (a.user || '').toLowerCase(); vb = (b.user || '').toLowerCase(); }
-			else if (key === 'state') { va = a.state; vb = b.state; }
-			else if (key === 'pid') { va = a.pid; vb = b.pid; }
-			else if (key === 'threads') { va = a.threads; vb = b.threads; }
-			else if (key === 'mem') { va = a.rss_kb; vb = b.rss_kb; }
-			else { va = a.cpu_pct; vb = b.cpu_pct; }
-			if (va < vb) return -1 * dir;
-			if (va > vb) return 1 * dir;
+			var cmp = 0;
+			if (key === 'name') {
+				cmp = textCollator
+					? textCollator.compare(a.name, b.name)
+					: a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+			} else if (key === 'user') {
+				var ua = a.user || '', ub = b.user || '';
+				cmp = textCollator
+					? textCollator.compare(ua, ub)
+					: ua.toLowerCase().localeCompare(ub.toLowerCase());
+			} else if (key === 'state') {
+				cmp = a.state < b.state ? -1 : (a.state > b.state ? 1 : 0);
+			} else if (key === 'pid') {
+				cmp = a.pid - b.pid;
+			} else if (key === 'threads') {
+				cmp = a.threads - b.threads;
+			} else if (key === 'mem') {
+				cmp = a.rss_kb - b.rss_kb;
+			} else {
+				cmp = a.cpu_pct - b.cpu_pct;
+			}
+			if (cmp !== 0) return cmp * dir;
 			return a.pid - b.pid;
 		});
 
@@ -1695,10 +1710,10 @@ return view.extend({
 		var ths = this._procViewEl ? this._procViewEl.querySelectorAll('th[data-sort]') : [];
 		for (var t = 0; t < ths.length; t++) {
 			var k = ths[t].getAttribute('data-sort');
-			var isCur = (k === st.sortBy);
-			ths[t].classList.toggle('sorted', isCur);
-			var arrow = ths[t].querySelector('.tm-sort-arrow');
-			if (arrow) arrow.textContent = isCur ? (st.sortDesc ? ' ▾' : ' ▴') : '';
+			if (k === st.sortBy)
+				ths[t].setAttribute('aria-sort', st.sortDesc ? 'descending' : 'ascending');
+			else
+				ths[t].removeAttribute('aria-sort');
 		}
 
 		// Update bottom detail bar
@@ -1942,31 +1957,32 @@ return view.extend({
 		this._sidebarEl = E('div', { 'class': 'tm-sidebar' });
 		this._detailEl = E('div', { 'class': 'tm-detail' });
 
-		// Processes tab DOM
+		// Processes tab DOM (semantic sortable table with header buttons and aria-sort)
 		var makeTh = function(label, sortKey, alignCls, extraCls, kpiId) {
-			var cls = [ alignCls || '', extraCls || '', kpiId ? 'tm-th-has-kpi' : '' ].join(' ').trim();
-			var content;
+			var cls = [ alignCls || '', extraCls || '', 'tm-th-sortable', kpiId ? 'tm-th-has-kpi' : '' ].join(' ').trim();
+			var btnContent;
 			if (kpiId) {
-				content = [
+				btnContent = [
 					E('div', { 'class': 'tm-th-metric' }, [
 						E('span', { 'class': 'tm-th-kpi', 'id': kpiId }, '0%'),
 						E('span', { 'class': 'tm-th-lbl' }, [
 							label,
-							E('span', { 'class': 'tm-sort-arrow' })
+							E('span', { 'class': 'tm-sort-arrow', 'aria-hidden': 'true' })
 						])
 					])
 				];
 			} else {
-				content = [
+				btnContent = [
 					E('span', { 'class': 'tm-th-lbl' }, [
 						label,
-						E('span', { 'class': 'tm-sort-arrow' })
+						E('span', { 'class': 'tm-sort-arrow', 'aria-hidden': 'true' })
 					])
 				];
 			}
-			return E('th', {
-				'class': cls,
-				'data-sort': sortKey,
+			var sortBtn = E('button', {
+				'type': 'button',
+				'class': 'tm-th-btn',
+				'aria-description': 'Sortable',
 				'click': function() {
 					if (st.sortBy === sortKey)
 						st.sortDesc = !st.sortDesc;
@@ -1975,12 +1991,21 @@ return view.extend({
 						st.sortDesc = (sortKey === 'cpu' || sortKey === 'mem' || sortKey === 'threads');
 					}
 					self.renderProcessesTable();
+					var sr = document.getElementById('tm-sort-status');
+					if (sr)
+						sr.textContent = label + ' ' + (st.sortDesc ? 'descending' : 'ascending');
 				}
-			}, content);
+			}, btnContent);
+			return E('th', {
+				'scope': 'col',
+				'class': cls,
+				'data-sort': sortKey
+			}, [ sortBtn ]);
 		};
 
 		this._procTbody = E('tbody');
 		this._procViewEl = E('div', { 'class': 'tm-proc-view', 'style': 'display:none;' }, [
+			E('div', { 'class': 'tm-sr-only', 'role': 'status', 'id': 'tm-sort-status' }, ''),
 			E('div', { 'class': 'tm-proc-toolbar' }, [
 				E('div', { 'class': 'tm-proc-search-wrap' }, [
 					E('input', {
@@ -2007,8 +2032,9 @@ return view.extend({
 					E('span', { 'id': 'tm-proc-summary' }, '')
 				])
 			]),
-			E('div', { 'class': 'tm-proc-table-wrap' }, [
+			E('div', { 'class': 'tm-proc-table-wrap', 'role': 'region', 'aria-labelledby': 'tm-proc-caption', 'tabindex': '0' }, [
 				E('table', { 'class': 'tm-proc-table' }, [
+					E('caption', { 'class': 'tm-sr-only', 'id': 'tm-proc-caption' }, _('Processes')),
 					E('thead', {}, [
 						E('tr', {}, [
 							makeTh(_('Name'), 'name', '', 'tm-col-name'),
@@ -2018,7 +2044,7 @@ return view.extend({
 							makeTh('CPU', 'cpu', 'num', 'tm-col-cpu', 'tm-th-cpu-pct'),
 							makeTh(_('Memory'), 'mem', 'num', 'tm-col-mem', 'tm-th-mem-pct'),
 							makeTh(_('Threads'), 'threads', 'num', 'tm-col-threads'),
-							E('th', { 'class': 'num tm-col-core' }, [
+							E('th', { 'scope': 'col', 'class': 'num tm-col-core' }, [
 								E('span', { 'class': 'tm-th-lbl' }, _('CPU Core'))
 							])
 						])
