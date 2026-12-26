@@ -278,6 +278,9 @@ registry entries.
 `renderedIn()` resolves when a child that is not the spinner appears, or when a mutation leaves the
 stage empty. A render not complete within 15 s takes the full-load fallback.
 
+So does the next click when the render it waits for hit that limit. That chain can still paint, into
+whatever `#view` is first by then. Only a new document leaves it behind.
+
 The cost: a click during a slow first load waits for that load.
 
 ### The staging window
@@ -329,7 +332,22 @@ The rule and its symptom (`L.itemlist is not a function`) are in
 
 ## Teardown resets the page to fresh-load state
 
-Teardown runs once the previous render has finished.
+Teardown runs once the previous render has finished and the outgoing page's own work has settled.
+
+### Work already under way is waited for
+
+`outgoingSettled()` holds teardown while a poll callback of the outgoing page runs, or a promise
+handed to `hold()` is pending. LuCI sets a queue entry's `r` to `false` for the length of its
+callback. `hold()` is for work outside the queue: `fs-overview.js` hands it Overview's first fill,
+which runs after the page counts as rendered.
+
+Why: emptying `poll.queue` does not stop a callback that has started. Overview's went on to read the
+uci cache teardown had dropped, and `luci-app-attendedsysupgrade` opened its "no preference yet"
+dialog over the next page ([#110](https://github.com/VizzleTF/luci-theme-footstrap/issues/110)).
+
+Work still running after 2 s sends the click to a full load.
+
+The cost: a click that lands inside a tick waits for that tick.
 
 ### Polling restarts on an empty queue
 
@@ -346,6 +364,17 @@ poller. `stop()` alone leaves `tick` null, and `Poll.add()` then never starts.
 A `poll-stop` listener hides the "Refreshing"/"Paused" pill, which LuCI never hides. It covers this
 teardown and a view's own `poll.remove()`. The hide runs in `queueMicrotask()`, after luci.js's
 own listener, and declines on a non-empty queue.
+
+### A dialog the outgoing render opened late is closed
+
+`navigate()` calls `ui.hideModal()` at the click. Teardown calls it again, because the outgoing page
+may have opened a dialog while it finished rendering. The incoming view has not started, so the
+dialog cannot be its own. An expired session's dialog stays.
+
+### The "No password set!" notice leaves with the missing password
+
+`header.ut` prints the notice once per document, and a swap keeps server notices. `watchPassword()`
+removes it when `luci.setPassword` succeeds for root with a non-empty password.
 
 ### The uci cache is dropped and reloaded
 

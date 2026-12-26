@@ -1,3 +1,25 @@
+## [0.14.24] — 2026-12-26
+
+### Fixed
+
+- **A page that takes more than 15 seconds to load no longer draws over the page you opened after it.** If you clicked another page meanwhile, the slow one still finished later and replaced its content, so the menu said DHCP and the page showed Overview. The theme now opens the next page with a full load when the previous one has not finished within 15 seconds.
+
+- **A dialog that the page you are leaving opens while it finishes loading closes when the next page appears.** It used to stay open over the next page.
+
+- **A page you leave while it is still refreshing opens nothing over the next one ([#110](https://github.com/VizzleTF/luci-theme-footstrap/issues/110)).** With luci-app-attendedsysupgrade installed, going from Overview to another page sometimes opened "Check online for firmware upgrades", although the preference was saved. The theme dropped LuCI's config cache while Overview was still loading or refreshing, so the check found no preference. The next page now waits for that refresh to end, and opens with a full load if it takes more than 2 seconds.
+
+- **The "No password set!" notice disappears as soon as you set a password.** It stayed on System → Administration beside "The system password has been successfully changed", and on every page opened after it, until a reload.
+
+- **A dropdown shows the groups of its list again ([#111](https://github.com/VizzleTF/luci-theme-footstrap/pull/111)).** A native `<select>` with `<optgroup>` lost its group headings in the theme's dropdown. They are back as headings with the options indented under them; a click, the arrow keys and type-ahead skip them.
+
+- **The help text in a rich dropdown and the captions of radio buttons use the interface font.** They were set in the monospace font, which is for values.
+
+- **The dropdown under a list of values is as wide as the list.** In a list with predefined choices it was 210px wide under 440px rows.
+
+- **Text fields show the underscore on Linux again ([openwrt/luci#9028](https://github.com/openwrt/luci/issues/9028)).** Where the monospace font is DejaVu Sans Mono, Chromium cut the bottom of the line off, so at 80–90% zoom `aaa_bbb` read as `aaa bbb`. The fields keep their size.
+
+- **Firefox no longer moves you up by 35px at the bottom of the dashboard.** On a phone-wide window on OpenWrt 24.10, the first refresh of luci-mod-dashboard shortened the page for a moment, because its icons had no height yet when the theme measured the box, and Firefox pulled the page up. The box is now measured once its icons have loaded.
+
 ## [0.14.23] — 2026-12-20
 
 ### Changed
@@ -4866,6 +4888,7 @@ line, not one per tag. The individual patch releases are in the git history.
   nested `calc()`, which broke the layout outright. JS minification came back in 0.7.12,
   once jsmin was proven safe by a token-equivalence gate.
 
+[0.14.24]: https://github.com/VizzleTF/luci-theme-footstrap/compare/v0.14.23...v0.14.24
 [0.14.23]: https://github.com/VizzleTF/luci-theme-footstrap/compare/v0.14.22...v0.14.23
 [0.14.22]: https://github.com/VizzleTF/luci-theme-footstrap/compare/v0.14.21...v0.14.22
 [0.14.21]: https://github.com/VizzleTF/luci-theme-footstrap/compare/v0.14.20...v0.14.21

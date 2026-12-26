@@ -20,8 +20,57 @@ function readChoices(sel) {
 	return choices;
 }
 
+/* ui.Dropdown accepts a flat choices object and loses the native <optgroup>
+ * boundaries. Recreate the group headings in its rendered list. */
+function addOptgroups(sel, node) {
+	const ul = node.querySelector('ul');
+	const items = new Map(
+		Array.from(ul.children)
+			.filter(li => li.hasAttribute('data-value'))
+			.map(li => [li.getAttribute('data-value'), li])
+	);
+
+	for (const child of sel.children) {
+		if (child.tagName !== 'OPTGROUP')
+			continue;
+
+		const options = Array.from(child.children);
+		const firstLi = options.length ? items.get(options[0].value) : null;
+
+		if (!firstLi)
+			continue;
+
+		/* `unselectable` is ui.js's own mark for a row toggleItem() skips and openDropdown() gives no tabindex */
+		const groupLi = E('li', {
+			class: 'group-title',
+			role: 'presentation',
+			unselectable: ''
+		}, [ child.label ]);
+
+		for (const option of options) {
+			const item = items.get(option.value);
+			if (!item)
+				continue;
+
+			item.classList.add('group-item');
+		}
+
+		ul.insertBefore(groupLi, firstLi);
+	}
+}
+
+/* Preserve group boundaries, labels and option order: identical flattened
+ * option lists may still represent different optgroup structures. */
 function choicesKey(sel) {
-	return Array.from(sel.options, (o) => o.value + '\u0000' + o.textContent).join('\u0001');
+	return Array.from(sel.children, (child) => {
+		if (child.tagName === 'OPTGROUP')
+			return 'g:' + child.label + '\u0000' +
+				Array.from(child.children, (o) =>
+					o.value + '\u0000' + o.textContent
+				).join('\u0001');
+
+		return 'o:' + child.value + '\u0000' + child.textContent;
+	}).join('\u0002');
 }
 
 function teardown(sel) {
@@ -85,6 +134,8 @@ function enhance(sel) {
 	}
 
 	const node = dd.render();
+	addOptgroups(sel, node);
+
 	const ac = new AbortController();
 	sel.dataset.fsSelect = '1';
 	sel.style.display = 'none';
@@ -111,6 +162,21 @@ function enhance(sel) {
 	 * selectCtl applied 3x per pick). The form is to hear only ui.Select's own `widget-change`, which
 	 * the `change` we dispatch on `sel` below produces. */
 	node.addEventListener('widget-change', (ev) => ev.stopPropagation(), { signal: ac.signal });
+
+	/* ui.js's arrow keys step to the adjacent <li>; a group heading takes no focus, so step over it */
+	node.addEventListener('keydown', (ev) => {
+		const down = ev.keyCode === 40;
+		if ((!down && ev.keyCode !== 38) || !node.hasAttribute('open')) return;
+		const step = down ? 'nextElementSibling' : 'previousElementSibling';
+		const isTitle = (li) => li?.classList.contains('group-title');
+		const from = document.activeElement.closest('li');
+		let li = from ? from[step] : node.querySelector('ul.dropdown')[down ? 'firstElementChild' : 'lastElementChild'];
+		if (!isTitle(li)) return;
+		while (isTitle(li)) li = li[step];
+		ev.preventDefault();
+		ev.stopImmediatePropagation();
+		if (li) dd.setFocus(node, li);
+	}, { capture: true, signal: ac.signal });
 
 	/* stops our own dd->sel dispatch from echoing back through the sel->dd listener */
 	let syncing = false;
@@ -522,7 +588,17 @@ function unpinActionColumn() {
 }
 
 function relevant(mutations) {
-	for (const m of mutations) if (m.target.tagName === 'SELECT') return true;
+	for (const m of mutations) {
+		if (m.target.tagName === 'SELECT')
+			return true;
+
+		/* <optgroup> Child elements have been added or removed,
+		 * or its `label` attribute has been modified. */
+		if (m.target.tagName === 'OPTGROUP' &&
+		    (m.type === 'childList' || m.attributeName === 'label'))
+			return true;
+	}
+
 	/* Additions only: a select going away costs nothing to notice. */
 	return fit.touches(mutations, 'select.cbi-input-select');
 }
@@ -539,8 +615,10 @@ let _taBuf = '', _taTimer = null, _taLast = null;
 function typeaheadItems(sb) {
 	const ul = sb.querySelector('ul.dropdown');
 	if (!ul) return [];
+	/* Group headings are presentation-only and must not participate in matching. */
 	return [...ul.children].filter((li) =>
 		li.tagName === 'LI' &&
+		!li.classList.contains('group-title') &&
 		!li.querySelector('input:not([type="hidden"]):not([type="checkbox"])') &&
 		li.getClientRects().length > 0);
 }
@@ -620,8 +698,8 @@ return baseclass.extend({
 			if (relevant(mutations)) scanSoon();
 		}).observe(document.body, {
 			childList: true, subtree: true,
-			/* a `disabled` flip mutates no childList, so watch it for resync()/enhance() */
-			attributes: true, attributeFilter: [ 'disabled' ]
+			/* a `disabled` flip or optgroup label edit mutates no childList. */
+			attributes: true, attributeFilter: [ 'disabled', 'label' ]
 		});
 	}
 });

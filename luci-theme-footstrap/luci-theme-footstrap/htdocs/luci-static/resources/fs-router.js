@@ -98,6 +98,31 @@ function flushUciCache() {
 }
 let _uciCacheWarned = false;
 
+/* ---- the outgoing page's work already under way finishes before its teardown ----
+ * Emptying `poll.queue` does not stop a running callback. Overview's then read the uci cache
+ * flushUciCache() had dropped, and luci-app-attendedsysupgrade opened its "no preference yet" dialog
+ * over the next page (#110). LuCI clears an entry's `r` while its callback runs; work outside the
+ * poll queue is handed to hold(). Past the limit the caller takes a full load, which leaves the work
+ * behind with its document. */
+const DRAIN_TIMEOUT = 2000;
+const _held = new Set();
+function hold(promise) {
+	const done = () => _held.delete(promise);
+	_held.add(promise);
+	promise.then(done, done);
+}
+function outgoingSettled() {
+	const running = () => _held.size > 0 || poll.queue.some((e) => e.r === false);
+	const until = Date.now() + DRAIN_TIMEOUT;
+	return new Promise((resolve, reject) => {
+		(function check() {
+			if (!running()) resolve();
+			else if (Date.now() < until) window.setTimeout(check, 25);
+			else reject(new Error('the outgoing page was still working after ' + DRAIN_TIMEOUT + ' ms'));
+		})();
+	});
+}
+
 /* ---- a dead session ends the document ----
  * An expired session gets luci-base's modal, which reloads into the login form; navigating on would
  * dismiss it, so the router stops claiming navigations. Signals: a 403 with `X-LuCI-Login-Required:
@@ -135,6 +160,21 @@ function watchSession() {
 					markAlive();
 			}
 			catch (e) { /* ditto */ }
+		});
+}
+
+/* ---- the "No password set!" notice goes once a password is set ----
+ * header.ut prints it per document, and a client navigation keeps the document. */
+function watchPassword() {
+	if (rpc && typeof rpc.addInterceptor === 'function')
+		rpc.addInterceptor((msg, r) => {
+			try {
+				if (!r || r.object !== 'luci' || r.method !== 'setPassword') return;
+				if (r.params?.username !== 'root' || !r.params.password) return;
+				if (msg?.result?.[1]?.result !== true) return;
+				document.getElementById('fs-no-password')?.remove();
+			}
+			catch (e) { /* see watchSession(): a throw rejects the caller's request */ }
 		});
 }
 
@@ -380,7 +420,8 @@ function seed() {
 	const vp = document.getElementById('view');
 	if (vp) {
 		vp.setAttribute('data-page', curPage);
-		_inflight = renderedIn(vp).catch(() => {});
+		_inflight = renderedIn(vp);
+		_inflight.catch(() => {});	/* no click may ever come to handle it */
 	}
 }
 
@@ -602,11 +643,16 @@ function navigate(pathname, push, kbd) {
 	/* Wait for an in-flight prefetch of this class: two requests for one URL do not coalesce. `_seen`
 	 * is marked after the wait, or a superseded navigation would make the next one render twice. */
 	const previous = _inflight;
-	let release;
-	_inflight = new Promise((r) => { release = r; });
+	let release, abandon;
+	_inflight = new Promise((resolve, reject) => { release = resolve; abandon = reject; });
+	_inflight.catch(() => {});
 	progressStart();
 
-	Promise.all([ warmedThen(className), previous.catch(() => {}) ]).then(() => {
+	/* A previous render that never finished may still paint, into whatever `#view` is first by then, so
+	 * its rejection sends this page to a full load, which leaves that chain behind with its document. */
+	Promise.all([ warmedThen(className), previous ]).then(() => {
+		if (gen === _navGen) return outgoingSettled();
+	}).then(() => {
 		if (gen !== _navGen) return null;
 
 		/* ---- teardown, now that the previous render is finished ----
@@ -618,6 +664,8 @@ function navigate(pathname, push, kbd) {
 		poll.stop();
 		clearViewIntervals();
 		poll.start();
+		/* The outgoing render may have opened a dialog since the click; the incoming one has not started. */
+		if (!_expired) ui.hideModal();
 		const uciWarm = flushUciCache();
 
 		/* Keep <body data-page> in sync with the route: chrome modules read it as the route'S identity,
@@ -666,6 +714,7 @@ function navigate(pathname, push, kbd) {
 	}).catch((e) => {
 		console.error('footstrap: SPA nav to ' + className + ' failed, falling back to a full load', e);
 		if (gen === _navGen) window.location = pathname;
+		else abandon(e);
 	}).then(() => {
 		progressEnd();
 		release();
@@ -818,6 +867,7 @@ document.addEventListener('poll-stop', () => {
 });
 
 watchSession();
+watchPassword();
 watchMenuFlush();
 
 const _navCbs = [];
@@ -827,5 +877,6 @@ return baseclass.extend({
 	seed,
 	wire: wireRouter,
 	onNavigate,
+	hold,
 	prefetchSegs
 });
