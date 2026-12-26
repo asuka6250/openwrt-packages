@@ -42,7 +42,7 @@ runs:
   using: composite
   steps:
     - id: owlab
-      uses: owfeed/owlab/setup@v0.7.0
+      uses: owfeed/owlab/setup@v0.8.0
     # The extras and compliance files owlab fetches by URL (pinned releases): a GitHub hiccup on any
     # of them failed the build of the router. owlab fetches only the router it builds, so the key
     # names the router.
@@ -121,7 +121,7 @@ runs:
     # The SDK owfeed fetches on its first build; build.yml's `build` says why the key is what it is.
     - if: inputs.build-package == 'true'
       id: owfeedsetup
-      uses: owfeed/owfeed/setup@v0.5.6
+      uses: owfeed/owfeed/setup@v0.5.9
     - if: inputs.build-package == 'true'
       id: owfeed
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
