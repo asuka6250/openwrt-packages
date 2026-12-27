@@ -321,7 +321,7 @@ return view.extend({
 			var link = E('link', {
 				id: id,
 				rel: 'stylesheet',
-				href: L.resource('view/taskmanager/taskmanager.css') + '?v=1.5.2'
+				href: L.resource('view/taskmanager/taskmanager.css') + '?v=1.5.3'
 			});
 			document.head.appendChild(link);
 		}
